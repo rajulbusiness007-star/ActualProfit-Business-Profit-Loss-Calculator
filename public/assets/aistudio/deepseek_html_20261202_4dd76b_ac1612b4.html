@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profit & Loss Calculator</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--txt:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--green:#22c55e;--red:#ef4444;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);padding:16px}
+  .wrap{max-width:900px;margin:0 auto}
+  h1{font-size:1.4rem;text-align:center}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:700px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h2{font-size:1rem;margin:0 0 12px;color:var(--accent)}
+  label{display:block;font-size:.8rem;color:var(--muted);margin:8px 0 4px}
+  input{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:var(--txt);font-size:.95rem}
+  input:focus{outline:2px solid var(--accent);border-color:transparent}
+  button{width:100%;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#0f172a;font-weight:700;font-size:1rem;cursor:pointer;margin-top:12px}
+  button:hover{filter:brightness(1.1)}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  td{padding:6px 4px;border-bottom:1px solid #334155}
+  td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  .total{font-weight:700;border-top:2px solid var(--accent)}
+  .pos{color:var(--green)} .neg{color:var(--red)}
+  .big{font-size:1.4rem;font-weight:800;text-align:center;margin:12px 0}
+  .muted{color:var(--muted);font-size:.8rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Profit & Loss Calculator</h1>
+<p class="muted" style="text-align:center">Enter numbers; leave blanks as 0. Everything calculates instantly.</p>
+
+<div class="grid">
+  <div class="card">
+    <h2>1. Revenue & COGS</h2>
+    <label>Sales / Revenue</label><input type="number" id="revenue" value="0" step="any">
+    <label>Opening Stock</label><input type="number" id="openStock" value="0" step="any">
+    <label>Purchases</label><input type="number" id="purchases" value="0" step="any">
+    <label>Direct Expenses (freight, wages, power)</label><input type="number" id="directExp" value="0" step="any">
+    <label>Closing Stock</label><input type="number" id="closeStock" value="0" step="any">
+  </div>
+
+  <div class="card">
+    <h2>2. Operating Expenses</h2>
+    <label>Rent</label><input type="number" id="rent" value="0" step="any">
+    <label>Salaries & Wages</label><input type="number" id="salaries" value="0" step="any">
+    <label>Utilities (electricity, water, internet)</label><input type="number" id="utilities" value="0" step="any">
+    <label>Marketing & Advertising</label><input type="number" id="marketing" value="0" step="any">
+    <label>Depreciation</label><input type="number" id="depreciation" value="0" step="any">
+    <label>Other Operating Expenses</label><input type="number" id="otherOpex" value="0" step="any">
+  </div>
+</div>
+
+<div class="card">
+  <h2>3. Interest & Tax</h2>
+  <div class="grid">
+    <div><label>Interest Expense</label><input type="number" id="interest" value="0" step="any"></div>
+    <div><label>Tax Rate (%)</label><input type="number" id="taxRate" value="0" min="0" max="100" step="any"></div>
+  </div>
+</div>
+
+<button onclick="calc()">Calculate Profit / Loss</button>
+
+<div class="card" style="margin-top:16px">
+  <h2>Profit & Loss Statement</h2>
+  <table>
+    <tr><td>Revenue</td><td id="rRev">0</td></tr>
+    <tr><td>Less: COGS</td><td id="rCogs">0</td></tr>
+    <tr class="total"><td>Gross Profit</td><td id="rGp">0</td></tr>
+    <tr><td>Less: Operating Expenses</td><td id="rOpex">0</td></tr>
+    <tr class="total"><td>Operating Profit (EBIT)</td><td id="rEbit">0</td></tr>
+    <tr><td>Less: Interest</td><td id="rInt">0</td></tr>
+    <tr class="total"><td>Profit Before Tax</td><td id="rPbt">0</td></tr>
+    <tr><td>Less: Tax</td><td id="rTax">0</td></tr>
+    <tr class="total"><td>Net Profit / (Loss) — ACTUAL</td><td id="rNet">0</td></tr>
+  </table>
+  <div class="big" id="status">—</div>
+  <table>
+    <tr><td>Gross Margin %</td><td id="rGm">0%</td></tr>
+    <tr><td>Net Margin %</td><td id="rNm">0%</td></tr>
+    <tr><td>Total Expenses (all)</td><td id="rTe">0</td></tr>
+    <tr><td>Break-even Revenue</td><td id="rBe">—</td></tr>
+  </table>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = id => parseFloat($(id).value) || 0;
+const fmt = n => n.toLocaleString(undefined,{maximumFractionDigits:2, minimumFractionDigits:2});
+const sign = n => (n < 0 ? '-' : '') + fmt(Math.abs(n));
+const paint = (id, v) => { const el = $(id); el.classList.toggle('pos', v >= 0); el.classList.toggle('neg', v < 0); };
+
+function calc(){
+  const revenue = num('revenue');
+  const cogs = num('openStock') + num('purchases') + num('directExp') - num('closeStock');
+  const gp = revenue - cogs;
+
+  const opex = num('rent') + num('salaries') + num('utilities') + num('marketing') + num('depreciation') + num('otherOpex');
+  const ebit = gp - opex;
+
+  const interest = num('interest');
+  const pbt = ebit - interest;
+
+  const taxRate = num('taxRate');
+  const tax = pbt > 0 ? pbt * taxRate / 100 : 0;
+  const net = pbt - tax;                       // ← ACTUAL PROFIT / LOSS
+
+  const gm = revenue ? (gp / revenue * 100) : 0;
+  const nm = revenue ? (net / revenue * 100) : 0;
+  const totalExp = cogs + opex + interest + tax;
+
+  // Break-even revenue = fixed costs / gross margin ratio
+  const fixed = opex + interest;
+  const cmRatio = revenue ? gp / revenue : 0;
+  const be = cmRatio > 0 ? fixed / cmRatio : null;
+
+  $('rRev').textContent  = fmt(revenue);
+  $('rCogs').textContent = fmt(cogs);
+  $('rGp').textContent   = sign(gp);
+  $('rOpex').textContent = fmt(opex);
+  $('rEbit').textContent = sign(ebit);
+  $('rInt').textContent  = fmt(interest);
+  $('rPbt').textContent  = sign(pbt);
+  $('rTax').textContent  = fmt(tax);
+  $('rNet').textContent  = sign(net);
+  $('rGm').textContent   = gm.toFixed(2) + '%';
+  $('rNm').textContent   = nm.toFixed(2) + '%';
+  $('rTe').textContent   = fmt(totalExp);
+  $('rBe').textContent   = be === null ? '—' : fmt(be);
+
+  paint('rGp', gp); paint('rEbit', ebit); paint('rPbt', pbt); paint('rNet', net);
+
+  const s = $('status');
+  s.classList.remove('pos','neg');
+  if (net > 0)      { s.textContent = 'PROFIT: ' + fmt(net);              s.classList.add('pos'); }
+  else if (net < 0) { s.textContent = 'LOSS: '   + fmt(Math.abs(net));    s.classList.add('neg'); }
+  else              { s.textContent = 'BREAK-EVEN (0)'; }
+}
+calc();
+</script>
+</body>
+</html>
